@@ -1,0 +1,1 @@
+Root exports are in `cloudflare_ai.kujo`; native Cloudflare Workers AI code is `src/cloudflare_ai.kujo`; the AI SDK driver is `src/provider.kujo`. Run `bash scripts/release_quality_gate.sh`. Preserve Cloudflare Workers AI reasoning/tool metadata, use immutable dependencies, and do not modify AI SDK core.
