@@ -19,8 +19,22 @@ export CLOUDFLARE_API_TOKEN=your-api-token
 
 ```kujo
 from cloudflare_ai import create_client, client_chat
-client := create_client({})
-result := client_chat(client, {"model":"@cf/meta/llama-3.1-8b-instruct","messages":[{"role":"user","content":"Hello from Kujo!"}]})
+
+client := create_client({
+    "account_id": env("CLOUDFLARE_ACCOUNT_ID")
+})
+request := {
+    "model": "@cf/meta/llama-3.1-8b-instruct",
+    "messages": [
+        {
+            "role": "user",
+            "content": "Hello from Kujo!"
+        }
+    ]
+}
+
+result := client_chat(client, request)
+
 print(result["data"]["choices"][0]["message"]["content"])
 ```
 
