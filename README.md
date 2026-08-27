@@ -1,17 +1,46 @@
 # Kujo Cloudflare Workers AI Provider
 
-Native Cloudflare Workers AI OpenAI-compatible chat client with Cloudflare Workers AI reasoning, tools, vision, and an AI SDK adapter.
+[![Version](https://img.shields.io/badge/version-0.1.1-black)](https://github.com/kujolang/cloudflare-ai/releases/tag/v0.1.1)
+[![License](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
+[![built with Kujo](https://img.shields.io/badge/built%20with-Kujo-white.svg)](https://github.com/kujolang/kujo)
+
+Account-scoped Cloudflare Workers AI REST support for Kujo.
+
+## Install
 
 ```bash
-kujo package-add github:kujolang/cloudflare-ai@v0.1.0
+kujo run /path/to/kennel/kennel.kujo --interpreter -- add github:kujolang/cloudflare-ai@v0.1.1 --alias cloudflare_ai
+kujo run /path/to/kennel/kennel.kujo --interpreter -- install
 export CLOUDFLARE_ACCOUNT_ID=your-account-id
 export CLOUDFLARE_API_TOKEN=your-api-token
 ```
 
+## 30-second quick start
+
 ```kujo
 from cloudflare_ai import create_client, client_chat
-c := create_client({})
-r := client_chat(c, {"model":"@cf/meta/llama-3.1-8b-instruct","messages":[{"role":"user","content":"Hello"}]})
+client := create_client({})
+result := client_chat(client, {"model":"@cf/meta/llama-3.1-8b-instruct","messages":[{"role":"user","content":"Hello from Kujo!"}]})
+print(result["data"]["choices"][0]["message"]["content"])
 ```
 
-Native use preserves Cloudflare Workers AI response fields, reasoning controls, tools, and usage metadata. `cloudflare_ai_provider()` supplies normalized AI SDK chat and streaming semantics. Tests are offline and credential-free.
+## Native API
+
+The native layer preserves account-scoped Workers AI chat, embeddings, model paths, response fields, tools, reasoning, and usage. Workers bindings and `env.AI.run()` are not represented because Kujo uses remote REST execution.
+
+## AI SDK integration
+
+`cloudflare_ai_provider({"model": "@cf/meta/llama-3.1-8b-instruct"})` supplies normalized chat and streaming semantics through the compatible driver.
+
+## Authentication and security
+
+Set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`. Remote endpoints require HTTPS; account credentials are redacted and protected headers cannot be overridden.
+
+## Testing and documentation
+
+```bash
+bash scripts/release_quality_gate.sh
+bash scripts/verify_installed_package.sh
+```
+
+The default gate is deterministic and offline. See [docs/](docs/) for implementation and Contract v1 evidence.
