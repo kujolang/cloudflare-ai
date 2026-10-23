@@ -10,10 +10,9 @@ Account-scoped Cloudflare Workers AI REST support for Kujo.
 
 ```bash
 kujo run /path/to/kennel/kennel.kujo \
-  --interpreter \
   -- add github:kujolang/cloudflare-ai@v0.1.1 \
   --alias cloudflare_ai
-kujo run /path/to/kennel/kennel.kujo --interpreter -- install
+kujo run /path/to/kennel/kennel.kujo -- install
 export CLOUDFLARE_ACCOUNT_ID=your-account-id
 export CLOUDFLARE_API_TOKEN=your-api-token
 ```
