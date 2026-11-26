@@ -10,7 +10,7 @@ stage = "experimental"
 stability = "early"
 public_api = true
 [kujo]
-minimum_version = "1.0.2"
+minimum_version = "1.5.0"
 entry = "cloudflare_ai.kujo"
 sources = ["src", "."]
 includes = ["docs", "examples", "README.md", "CHANGELOG.md", "tests", "AGENTS.md", "docs/CLOUDFLARE_AI_IMPLEMENTATION_REPORT.md", "docs/CLOUDFLARE_AI_PROVIDER_PACKAGE_CONFORMANCE.md"]
