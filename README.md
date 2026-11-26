@@ -4,7 +4,7 @@
 [![License](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
 [![built with Kujo](https://img.shields.io/badge/built%20with-Kujo-white.svg)](https://github.com/kujolang/kujo)
 
-Account-scoped Cloudflare Workers AI REST support for Kujo. Current source requires Kujo 1.5.0 or newer.
+Account-scoped Cloudflare Workers AI REST support for Kujo. Current source requires Kujo 1.6.0 or newer.
 
 ## Install
 

@@ -8,7 +8,7 @@ func get(object, key, fallback) {
 
 func provider_impl(config) {
     return {"name":"cloudflare_ai","base_url":cloudflare_endpoint(config),"default_model":get(config,"model",""),
-        "api_key_env":"CLOUDFLARE_API_TOKEN","capabilities":{"streaming":true,"tool_calls":true,"structured_output":true,"reasoning":true},"driver":driver()}
+        "api_key_env":"CLOUDFLARE_API_TOKEN", "package_provider": true,"capabilities":{"streaming":true,"tool_calls":true,"structured_output":true,"reasoning":true},"driver":driver()}
 }
 
 func describe(provider) {
