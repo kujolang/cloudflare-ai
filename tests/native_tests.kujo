@@ -1,4 +1,50 @@
-test_setup { from src.cloudflare_ai import create_client, client_chat, client_embeddings, parse_stream }
-test "client validates host and bearer auth" { c:=create_client({"api_key":"secret","transport":func(url,o) { assert_equal(o["_headers"]["Authorization"],"Bearer secret"); return Ok({"_status":200,"_body":"{\"choices\":[]}"}) }}); assert_true(client_chat(c,{"model":"cloudflare_ai-large-latest","reasoning_effort":"high"})["ok"]); assert_true(create_client({"base_url":"http://remote.example"})["validation_error"]!="") }
-test "stream parser and redaction" { p:=parse_stream(["data: {\"choices\":[{\"delta\":{\"content\":\"A\"}}]}\n\n","data: [DONE]\n\n"],""); assert_true(p["ok"]); assert_equal(len(p["events"]),1); c:=create_client({"api_key":"secret","transport":func(url,o) { return Ok({"_status":401,"_body":"{\"error\":{\"message\":\"secret denied\"}}"}) }}); r:=client_chat(c,{}); assert_equal(contains(r["message"],"secret"),0) }
+test_setup { from src.cloudflare_ai import create_client, client_chat, client_embeddings, client_models, parse_stream }
+test "client validates host and bearer auth" { c:=create_client({"account_id":"acct","api_key":"secret","transport":func(url,o) { assert_equal(o["_headers"]["Authorization"],"Bearer secret"); return Ok({"_status":200,"_body":"{\"choices\":[]}"}) }}); assert_true(client_chat(c,{"model":"cloudflare_ai-large-latest","reasoning_effort":"high"})["ok"]); assert_true(create_client({"base_url":"http://remote.example"})["validation_error"]!="") }
+test "stream parser and redaction" { p:=parse_stream(["data: {\"choices\":[{\"delta\":{\"content\":\"A\"}}]}\n\n","data: [DONE]\n\n"],""); assert_true(p["ok"]); assert_equal(len(p["events"]),1); c:=create_client({"account_id":"acct","api_key":"secret","transport":func(url,o) { return Ok({"_status":401,"_body":"{\"error\":{\"message\":\"secret denied\"}}"}) }}); r:=client_chat(c,{}); assert_equal(contains(r["message"],"secret"),0) }
 test "embeddings use account endpoint" { c:=create_client({"account_id":"acct","api_key":"secret","transport":func(url,o) { assert_equal(contains(url,"/accounts/acct/ai/v1/embeddings"),1); return Ok({"_status":200,"_body":"{\"data\":[{\"embedding\":[0.1]}]}"}) }}); assert_true(client_embeddings(c,{"model":"@cf/baai/bge-base-en-v1.5","input":"hello"})["ok"]) }
+
+test "native catalog requires account scope and uses the documented model search route" {
+    blocked := func(url, options) { assert_true(false); return Err("not called") }
+    invalid := create_client({"account_id":"","api_key":"fixture","transport":blocked})
+    assert_true(invalid["validation_error"] != "")
+    assert_true(!client_chat(invalid,{})["ok"])
+    invalid_key := create_client({"account_id":"acct","api_key":" ","transport":blocked})
+    match client_models(invalid_key) {
+        case Err(message): { assert_equal(contains(to_string(message),"required"),1) }
+        case Ok(response): { assert_true(false) }
+    }
+    transport := func(url, options) {
+        assert_equal(url,"https://api.cloudflare.com/client/v4/accounts/acct/ai/models/search")
+        assert_equal(options["method"],"GET")
+        assert_equal(options["redirects"],"none")
+        assert_equal(options["_headers"]["Authorization"],"Bearer fixture")
+        return Ok({"_status":200,"_body":"{\"success\":true,\"result\":[]}"})
+    }
+    match client_models(create_client({"account_id":"acct","api_key":"fixture","transport":transport})) {
+        case Err(message): { assert_true(false) }
+        case Ok(response): { assert_equal(response["_status"],200) }
+    }
+}
+
+test "native rejects malformed successes and redacts Cloudflare error envelopes" {
+    transport := func(url, options) {
+        assert_equal(options["redirects"],"none")
+        body := parse_json(options["_body"])
+        if body["model"] == "malformed" { return Ok({"_status":200,"_body":"unavailable"}) }
+        return Ok({"_status":200,"_body":"{\"success\":false,\"errors\":[{\"message\":\"fixture-key denied\"}]}"})
+    }
+    client := create_client({"account_id":"acct","api_key":"fixture-key","transport":transport})
+    assert_true(!client_chat(client,{"model":"malformed"})["ok"])
+    failure := client_chat(client,{"model":"model"})
+    assert_true(!failure["ok"])
+    assert_equal(failure["message"],"[REDACTED] denied")
+    assert_equal(contains(failure["error_body"],"fixture-key"),0)
+}
+
+test "stream parser handles body text and SSE line boundaries" {
+    body := "data: {\"choices\":\r\ndata: []}\r\n\r\ndata: [DONE]\r\n\r\n"
+    parsed := parse_stream([],body)
+    assert_true(parsed["ok"])
+    assert_equal(len(parsed["events"]),1)
+    assert_true(!parse_stream(["data: 14\n\n"],"")["ok"])
+}

@@ -1,3 +1,38 @@
-test_setup { from src.provider import cloudflare_ai_provider, cloudflare_ai_driver }
-test "compatible driver preserves Cloudflare Workers AI options" { p:=cloudflare_ai_provider({"model":"llama-test"}); d:=cloudflare_ai_driver(); e:=d["encode_chat"]({"provider":p,"credential":"secret","messages":[{"role":"user","content":"hi"}],"resolved_options":{"model":"llama-test","reasoning_effort":"high"}}); assert_equal(contains(e["url"],"chat/completions"),1); assert_equal(contains(e["body"],"llama-test"),1) }
+test_setup { from src.provider import cloudflare_ai_provider, cloudflare_ai_driver; from src.ai_sdk import create_client, create_message, chat_completion_stream }
+test "compatible driver preserves Cloudflare Workers AI options" { p:=cloudflare_ai_provider({"account_id":"acct","model":"llama-test"}); d:=cloudflare_ai_driver(); e:=d["encode_chat"]({"provider":p,"credential":"secret","messages":[{"role":"user","content":"hi"}],"resolved_options":{"model":"llama-test","reasoning_effort":"high"}}); assert_equal(contains(e["url"],"chat/completions"),1); assert_equal(contains(e["body"],"llama-test"),1) }
 test "driver maps chat response and usage" { r:=cloudflare_ai_driver()["decode_chat"]({"fallback_model":"m","data":{"model":"m","choices":[{"message":{"content":"ok"},"finish_reason":"stop"}],"usage":{"prompt_tokens":4,"completion_tokens":2,"total_tokens":6}}}); assert_equal(r["output_text"],"ok"); assert_equal(r["usage"]["total_tokens"],6) }
+
+test "driver encodes existing tool turns and Cloudflare model controls" {
+    provider := cloudflare_ai_provider({"account_id":"acct","model":"fixture"})
+    driver := cloudflare_ai_driver()
+    messages := [{"role":"tool","content":"result","tool_call_id":"tool-1"}]
+    encoded := driver["encode_chat"]({"provider":provider,"credential":"fixture-key","messages":messages,
+        "resolved_options":{"reasoning_effort":"high"},"options":{"top_k":2}})
+    body := parse_json(encoded["body"])
+    assert_equal(body["messages"][0]["tool_call_id"],"tool-1")
+    assert_equal(body["reasoning_effort"],"high")
+    assert_equal(body["top_k"],2)
+}
+
+test "pinned SDK preserves fragmented stream tool calls and terminal usage" {
+    provider := cloudflare_ai_provider({"account_id":"acct","model":"fixture"})
+    client := create_client(provider,"fixture-key")
+    transport := func(url, options) {
+        assert_equal(url,"https://api.cloudflare.com/client/v4/accounts/acct/ai/v1/chat/completions")
+        assert_equal(options["_headers"]["Authorization"],"Bearer fixture-key")
+        body := parse_json(options["_body"])
+        assert_equal(body["reasoning_effort"],"high")
+        return Ok({"_status":200,"_stream_chunks":[
+            "data: {\"id\":\"r1\",\"choices\":[{\"delta\":{\"content\":\"A\",\"reasoning\":\"fixture thought\",\"tool_calls\":[{\"index\":0,\"id\":\"tool-1\",\"type\":\"function\",\"function\":{\"name\":\"lookup\",\"arguments\":\"{\"}}]}}]}\r\n\r\n",
+            "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"}\"}}]},\"finish_reason\":\"tool_calls\"}],\"usage\":{\"prompt_tokens\":3,\"completion_tokens\":2,\"total_tokens\":5}}\r\n\r\n",
+            "data: [DONE]\r\n\r\n"]})
+    }
+    result := chat_completion_stream(client,[create_message("user","hello")],{"transport":transport,"max_retries":0,"reasoning_effort":"high"},func(event){return null})
+    assert_true(result["ok"])
+    assert_equal(result["output_text"],"A")
+    assert_equal(result["finish_reason"],"tool_calls")
+    assert_equal(result["tool_calls"][0]["function"]["name"],"lookup")
+    assert_equal(result["tool_calls"][0]["function"]["arguments"],"{}")
+    assert_equal(result["usage"]["total_tokens"],5)
+    assert_equal(result["raw"]["stream_events"][0]["choices"][0]["delta"]["reasoning"],"fixture thought")
+}
