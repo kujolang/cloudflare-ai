@@ -126,14 +126,19 @@ func parse_stream_impl(chunks, body) {
         combined = join(chunks,"")
     }
     if type(combined) != "string" { return failed }
-    combined = replace(replace(combined,"\r\n","\n"),"\r","\n")
+    if contains(combined,"\r") > 0 { combined = replace(replace(combined,"\r\n","\n"),"\r","\n") }
     events := []
     for block in split(combined,"\n\n") {
-        data := []
-        for line in split(block,"\n") {
-            if starts_with(line,"data:") { data = push(data,substring(line,5,len(line))) }
+        text := ""
+        if starts_with(block, "data:") && contains(block, "\n") == 0 {
+            text = trim(substring(block, 5, len(block)))
+        } else {
+            data := []
+            for line in split(block,"\n") {
+                if starts_with(line,"data:") { data = push(data,substring(line,5,len(line))) }
+            }
+            text = trim(join(data,"\n"))
         }
-        text := trim(join(data,"\n"))
         if text == "" || text == "[DONE]" { continue }
         event := null
         try { event = parse_json(text) } except error { return failed }
