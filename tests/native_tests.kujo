@@ -48,3 +48,19 @@ test "stream parser handles body text and SSE line boundaries" {
     assert_equal(len(parsed["events"]),1)
     assert_true(!parse_stream(["data: 14\n\n"],"")["ok"])
 }
+
+test "native operations reject out-of-range and noninteger transport HTTP statuses" {
+    for status in [null, 42, 600, "200", 200.5] {
+        c := create_client({"account_id":"acct","api_key":"fixture", "transport": func(url, options) {
+            return Ok({"_status":status,"_body":"{}"})
+        }})
+        for result in [client_chat(c,{}), client_embeddings(c,{})] {
+            assert_false(result["ok"])
+            assert_equal(result["message"], "Cloudflare Workers AI returned an invalid HTTP status.")
+        }
+        match client_models(c) {
+            case Err(message): { assert_equal(message, "Cloudflare Workers AI returned an invalid HTTP status.") }
+            case Ok(response): { assert_true(false) }
+        }
+    }
+}

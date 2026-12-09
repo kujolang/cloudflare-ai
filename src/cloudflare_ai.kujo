@@ -85,7 +85,7 @@ func call(client, suffix, payload) {
         case Err(error): { return {"ok":false,"message":to_string(error)} }
         case Ok(response): {
             status := get(response,"_status",0)
-            if type(status) != "int" { return {"ok":false,"message":"Cloudflare Workers AI returned an invalid HTTP status."} }
+            if type(status) != "int" || status < 100 || status > 599 { return {"ok":false,"message":"Cloudflare Workers AI returned an invalid HTTP status."} }
             body := get(response,"_body","")
             data := null
             try { data = parse_json(body) } except error { data = null }
@@ -107,7 +107,7 @@ func client_models_impl(client) {
         case Err(error): { return Err(error) }
         case Ok(response): {
             status := get(response,"_status",0)
-            if type(status) != "int" { return Err("Cloudflare Workers AI returned an invalid HTTP status.") }
+            if type(status) != "int" || status < 100 || status > 599 { return Err("Cloudflare Workers AI returned an invalid HTTP status.") }
             if status >= 200 && status <= 299 { return Ok(response) }
             safe := {}
             for field in keys(response) { safe[field] := response[field] }
