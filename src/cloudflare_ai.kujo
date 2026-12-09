@@ -62,6 +62,7 @@ func request(client, suffix, method, payload) {
     transport := get(client,"transport",null)
     if type(transport) != "function" { transport = http_request }
     result := transport(url,options)
+    if type(result) != "result" { return Err("Cloudflare Workers AI transport must return a Result.") }
     match result {
         case Err(error): { return Err(redact(to_string(error),key)) }
         case Ok(response): { return Ok(response) }

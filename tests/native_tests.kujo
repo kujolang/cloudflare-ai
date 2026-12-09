@@ -64,3 +64,13 @@ test "native operations reject out-of-range and noninteger transport HTTP status
         }
     }
 }
+
+test "malformed native replies return a transport contract error" {
+    client := create_client({"api_key":"fixture-key","account_id":"acct","model":"@cf/fixture/chat","transport":func(url,options) {
+        return {"_status":200,"_body":"{}"}
+    }})
+    for reply in [client_chat(client,{})] {
+        assert_false(reply["ok"])
+        assert_equal(reply["message"],"Cloudflare Workers AI transport must return a Result.")
+    }
+}

@@ -13,3 +13,9 @@ The release script covers native request construction and response decoding. The
 | `KUJO_MODULE_PATH=<AI SDK checkout> bash scripts/release_quality_gate.sh` | 10 tests passed | 11 tests passed |
 | `kujo test-run -v tests/native_tests.kujo` with regression added | New assertion failed | Passed as part of release gate |
 | `git diff --check` | Clean checkout | Passed |
+
+## Native transport result verification
+
+Reviewed this boundary on `main` at `56a53dd1bcc05d08b33aa5cd6d9f769459a49bcc`. When a native transport returned a plain dictionary, the Result match did not handle that value. The public method returned no usable failure envelope and the fixture failed when it tried to read the result. The request boundary now checks for a Result before matching and uses its established failure shape.
+
+The added test failed with an invalid index operation before the change. The offline release gate passed 12 tests afterward on Kujo 1.10.0 with the SDK source at the manifest pin. `git diff --check` passed. No live calls or performance measurements were needed for this error-path correction.
