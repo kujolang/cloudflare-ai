@@ -1,3 +1,5 @@
+RESPONSE_LIMIT := 8388608
+
 # Account-scoped Cloudflare Workers AI REST client.
 func get(object, key, fallback) {
     if type(object) == "dict" && has_key(object,key) { return object[key] }
@@ -48,12 +50,16 @@ func request(client, suffix, method, payload) {
     key := get(client,"api_key","")
     if type(key) != "string" || trim(key) == "" { return Err("Cloudflare Workers AI API key is required.") }
     if regex_match(key,"[^!-~]") { return Err("Cloudflare Workers AI API key is invalid.") }
+    timeout := get(client,"timeout",60.0)
+    if (type(timeout) != "int" && type(timeout) != "float") || timeout <= 0 || timeout-timeout != 0 {
+        return Err("Cloudflare Workers AI timeout must be a positive finite number.")
+    }
     url := base+suffix
     if method == "GET" && regex_match(lower(base),"^https://api\\.cloudflare\\.com/client/v4/accounts/[a-z0-9_-]+/ai/v1$") {
         url = substring(base,0,len(base)-3)+"/models/search"
     }
     headers := {"Authorization":"Bearer "+key}
-    options := {"method":method,"timeout":get(client,"timeout",60.0),"redirects":"none","_headers":headers}
+    options := {"method":method,"timeout":timeout,"redirects":"none","max_response_bytes":RESPONSE_LIMIT,"_headers":headers}
     if type(payload) == "dict" {
         headers["Content-Type"] := "application/json"
         options["_headers"] := headers
@@ -65,7 +71,13 @@ func request(client, suffix, method, payload) {
     if type(result) != "result" { return Err("Cloudflare Workers AI transport must return a Result.") }
     match result {
         case Err(error): { return Err(redact(to_string(error),key)) }
-        case Ok(response): { return Ok(response) }
+        case Ok(response): {
+            body := get(response,"_body","")
+            if type(body) != "string" || byte_length(body) > RESPONSE_LIMIT {
+                return Err("Cloudflare Workers AI returned an invalid or oversized response body.")
+            }
+            return Ok(response)
+        }
     }
 }
 

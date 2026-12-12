@@ -74,3 +74,22 @@ test "malformed native replies return a transport contract error" {
         assert_equal(reply["message"],"Cloudflare Workers AI transport must return a Result.")
     }
 }
+
+test "Cloudflare validates timeouts and enforces its buffered transport contract" {
+    config := {"account_id":"acct","api_key":"fixture"}
+    config["transport"] := func(url, options) {
+        assert_equal(options["timeout"], 2.5)
+        assert_equal(options["max_response_bytes"], 8388608)
+        return Ok({"_status":200,"_body":null})
+    }
+    config["timeout"] := "invalid"
+    assert_equal(client_chat(create_client(config), {})["message"], "Cloudflare Workers AI timeout must be a positive finite number.")
+    config["timeout"] = 2.5
+    client := create_client(config)
+    assert_equal(client_chat(client, {})["message"], "Cloudflare Workers AI returned an invalid or oversized response body.")
+    assert_equal(client_embeddings(client, {})["message"], "Cloudflare Workers AI returned an invalid or oversized response body.")
+    match client_models(client) {
+        case Err(error): { assert_equal(error, "Cloudflare Workers AI returned an invalid or oversized response body.") }
+        case Ok(response): { assert_true(false) }
+    }
+}
