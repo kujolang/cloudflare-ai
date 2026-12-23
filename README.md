@@ -1,6 +1,6 @@
 # Kujo Cloudflare Workers AI Provider
 
-[![Version](https://img.shields.io/badge/version-0.1.1-black)](https://github.com/kujolang/cloudflare-ai/tree/v0.1.1)
+[![Version](https://img.shields.io/badge/version-0.2.0-black)](https://github.com/kujolang/cloudflare-ai/releases/tag/v0.2.0)
 [![License](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
 [![built with Kujo](https://img.shields.io/badge/built%20with-Kujo-white.svg)](https://github.com/kujolang/kujo)
 
@@ -8,9 +8,11 @@ Account-scoped Cloudflare Workers AI REST support for Kujo. Current source requi
 
 ## Install
 
+Verified offline with Kujo 1.11.0 and Kennel 1.2.1. The package pins AI SDK commit f3126dded28102f40d0ddecd50a559105c66f905. This commit is newer than AI SDK v1.2.0. The offline gate also passed with AI SDK v1.2.0.
+
 ```bash
 kujo run /path/to/kennel/kennel.kujo \
-  -- add github:kujolang/cloudflare-ai@v0.1.1 \
+  -- add github:kujolang/cloudflare-ai@v0.2.0 \
   --alias cloudflare_ai
 kujo run /path/to/kennel/kennel.kujo -- install
 export CLOUDFLARE_ACCOUNT_ID=your-account-id
@@ -64,4 +66,4 @@ bash scripts/release_quality_gate.sh
 bash scripts/verify_installed_package.sh
 ```
 
-The offline gate uses AI SDK v1.1.0 from `kennel_packages/ai-sdk` or an explicit `AI_SDK_ROOT`. The installed-package check fetches the pinned public tag and its dependency. See [docs/](docs/) for implementation and Contract v1 evidence.
+The offline gate uses the pinned AI SDK from `kennel_packages/ai-sdk` or an explicit `AI_SDK_ROOT`. The installed-package check fetches the pinned public tag and its dependency. See [docs/](docs/) for implementation and Contract v1 evidence.
